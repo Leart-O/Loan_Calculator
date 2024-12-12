@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace LoanCalculatorApp
 {
@@ -30,7 +29,6 @@ namespace LoanCalculatorApp
                 else
                 {
                     Console.WriteLine("Zgjedhje e pavlefshme. Provoni përsëri.");
-                    Console.WriteLine("Shtypni një tast për të vazhduar...");
                     Console.ReadKey();
                 }
             }
@@ -74,26 +72,11 @@ namespace LoanCalculatorApp
                 if (response != "po")
                 {
                     Console.WriteLine("\nDëshironi të kaloni në një llogari admin? (po/jo):");
-                    string switchToAdmin = Console.ReadLine().ToLower();
-
-                    if (switchToAdmin == "po")
+                    string adminResponse = Console.ReadLine().ToLower();
+                    if (adminResponse == "po" && AdminLogin())
                     {
-                        if (AdminLogin())
-                        {
-                            RunAdminMode();
-                        }
+                        RunAdminMode();
                     }
-                    else
-                    {
-                        Console.WriteLine("Faleminderit që përdorët aplikacionin tonë!");
-                        Console.WriteLine("\nDëshironi të bëni log out dhe të filloni nga e para? (po/jo):");
-                        string logOut = Console.ReadLine().ToLower();
-                        if (logOut == "po")
-                        {
-                            return; // Restarts the application
-                        }
-                    }
-
                     continueCalculations = false;
                 }
             }
@@ -111,15 +94,12 @@ namespace LoanCalculatorApp
             if (adminUsername == "admin" && adminPassword == "admin")
             {
                 Console.WriteLine("Hyrja si admin ishte e suksesshme!");
-                Console.WriteLine("Shtypni një tast për të vazhduar...");
                 Console.ReadKey();
-                Console.Clear();
                 return true;
             }
             else
             {
                 Console.WriteLine("Hyrja si admin dështoi. Provoni përsëri.");
-                Console.WriteLine("Shtypni një tast për të vazhduar...");
                 Console.ReadKey();
                 return false;
             }
@@ -152,14 +132,13 @@ namespace LoanCalculatorApp
                 }
                 else if (choice == "4")
                 {
-                    return; // Exit admin mode
+                    return;
                 }
                 else
                 {
                     Console.WriteLine("Zgjedhje e pavlefshme. Provoni përsëri.");
                 }
 
-                Console.WriteLine("\nShtypni një tast për të vazhduar...");
                 Console.ReadKey();
             }
         }
@@ -200,7 +179,6 @@ namespace LoanCalculatorApp
 
         public bool AuthenticateUser()
         {
-            Console.Clear();
             Console.WriteLine("A keni një llogari ekzistuese? (po/jo):");
             string hasAccount = Console.ReadLine().ToLower();
 
@@ -216,7 +194,6 @@ namespace LoanCalculatorApp
 
         private bool SignUp()
         {
-            Console.Clear();
             Console.WriteLine("Krijoni një llogari të re.");
             while (true)
             {
@@ -225,7 +202,7 @@ namespace LoanCalculatorApp
 
                 if (userAccounts.ContainsKey(username))
                 {
-                    Console.WriteLine("Ky emër përdoruesi tashmë ekziston. Provoni përsëri.");
+                    Console.WriteLine("Ky emër përdoruesi tashmë ekziston.");
                     continue;
                 }
 
@@ -239,35 +216,89 @@ namespace LoanCalculatorApp
 
         private bool LogIn()
         {
-            Console.Clear();
             Console.WriteLine("Hyni në llogarinë tuaj.");
-            Console.WriteLine("Futni emrin e përdoruesit:");
-            string username = Console.ReadLine();
+            string username = "";
 
-            if (!userAccounts.ContainsKey(username))
+            while (true)
             {
-                Console.WriteLine("Ky emër përdoruesi nuk ekziston.");
-                return false;
+                Console.WriteLine("Futni emrin e përdoruesit ose 'forgot' për rikuperim:");
+                username = Console.ReadLine();
+
+                if (username.ToLower() == "forgot")
+                {
+                    HandleForgotPassword();
+                    continue;
+                }
+
+                if (!userAccounts.ContainsKey(username))
+                {
+                    Console.WriteLine("Ky emër përdoruesi nuk ekziston.");
+                }
+                else
+                {
+                    break;
+                }
             }
 
-            Console.WriteLine("Futni fjalëkalimin (fshehur/shfaqur):");
-            string password = Program.ReadPassword(false);
-
-            if (userAccounts[username].password == password)
+            bool showPassword = false;
+            while (true)
             {
-                Console.WriteLine("Hyrja ishte e suksesshme!");
-                return true;
+                Console.WriteLine(showPassword
+                    ? "Futni fjalëkalimin (shfaqet):"
+                    : "Futni fjalëkalimin (fshehur). Shkruani 'show' për ta shfaqur, 'hide' për ta fshehur:");
+                string passwordInput = Program.ReadPassword(showPassword);
+
+                if (passwordInput.ToLower() == "show")
+                {
+                    showPassword = true;
+                    continue;
+                }
+                else if (passwordInput.ToLower() == "hide")
+                {
+                    showPassword = false;
+                    continue;
+                }
+
+                if (userAccounts[username].password == passwordInput)
+                {
+                    Console.WriteLine("Hyrja ishte e suksesshme!");
+                    return true;
+                }
+                else
+                {
+                    Console.WriteLine("Fjalëkalimi nuk është korrekt. Provoni përsëri.");
+                }
+            }
+        }
+
+        private static void HandleForgotPassword()
+        {
+            Console.WriteLine("Futni emrin tuaj të përdoruesit për rikuperim:");
+            string username = Console.ReadLine();
+
+            if (userAccounts.TryGetValue(username, out var userDetails))
+            {
+                Console.WriteLine($"Emri juaj i përdoruesit: {username}");
+                Console.WriteLine($"Fjalëkalimi juaj: {userDetails.password}");
+                Console.WriteLine("Dëshironi të përditësoni fjalëkalimin tuaj? (po/jo):");
+                string updatePassword = Console.ReadLine().ToLower();
+
+                if (updatePassword == "po")
+                {
+                    Console.Write("Futni një fjalëkalim të ri: ");
+                    string newPassword = Program.ReadPassword(false);
+                    userAccounts[username] = (newPassword, userDetails.loanDetails);
+                    Console.WriteLine("Fjalëkalimi u përditësua me sukses.");
+                }
             }
             else
             {
-                Console.WriteLine("Fjalëkalimi është i pasaktë.");
-                return false;
+                Console.WriteLine("Përdoruesi nuk u gjet.");
             }
         }
 
         public static void DisplayAllUsers()
         {
-            Console.Clear();
             Console.WriteLine("Lista e përdoruesve:");
             foreach (var user in userAccounts)
             {
@@ -280,10 +311,9 @@ namespace LoanCalculatorApp
         {
             Console.Write("Futni emrin e përdoruesit për ta fshirë: ");
             string username = Console.ReadLine();
-
             if (userAccounts.Remove(username))
             {
-                Console.WriteLine($"Përdoruesi {username} u fshi me sukses.");
+                Console.WriteLine("Përdoruesi u fshi me sukses.");
             }
             else
             {
@@ -295,13 +325,43 @@ namespace LoanCalculatorApp
         {
             Console.Write("Futni emrin e përdoruesit për përditësim: ");
             string username = Console.ReadLine();
-
             if (userAccounts.ContainsKey(username))
             {
-                Console.WriteLine("Futni një fjalëkalim të ri:");
-                string newPassword = Program.ReadPassword(false);
-                userAccounts[username] = (newPassword, userAccounts[username].loanDetails);
-                Console.WriteLine("Të dhënat u përditësuan me sukses.");
+                Console.WriteLine("Dëshironi të përditësoni:");
+                Console.WriteLine("1. Të dhënat e llogarisë (username/fjalëkalim)");
+                Console.WriteLine("2. Të dhënat e kredisë (shuma totale/koha/interesi)");
+                string choice = Console.ReadLine();
+
+                if (choice == "1")
+                {
+                    Console.Write("Futni një username të ri: ");
+                    string newUsername = Console.ReadLine();
+                    Console.Write("Futni një password të ri: ");
+                    string newPassword = Program.ReadPassword(false);
+
+                    var loanDetails = userAccounts[username].loanDetails;
+                    userAccounts.Remove(username);
+                    userAccounts[newUsername] = (newPassword, loanDetails);
+                    Console.WriteLine("Të dhënat e llogarisë u përditësuan me sukses.");
+                }
+                else if (choice == "2")
+                {
+                    var loanDetails = userAccounts[username].loanDetails;
+                    Console.WriteLine("Përditëso të dhënat e kredisë:");
+
+                    Console.Write("Shuma e re totale e kredisë: ");
+                    loanDetails.LoanAmount = LoanCalculator.GetValidDoubleInput();
+                    Console.Write("Norma e re e interesit: ");
+                    loanDetails.AnnualInterestRate = LoanCalculator.GetValidDoubleInput();
+                    Console.Write("Koha e re e kredisë (muaj): ");
+                    loanDetails.LoanPeriod = LoanCalculator.GetValidIntInput();
+
+                    Console.WriteLine("Të dhënat e kredisë u përditësuan me sukses.");
+                }
+                else
+                {
+                    Console.WriteLine("Zgjedhje e pavlefshme.");
+                }
             }
             else
             {
@@ -312,23 +372,26 @@ namespace LoanCalculatorApp
 
     class LoanCalculator
     {
+        public double LoanAmount { get; set; }
+        public double AnnualInterestRate { get; set; }
+        public int LoanPeriod { get; set; }
+        public double MonthlyInstallment { get; private set; }
+
         public void GetLoanDetails()
         {
-            Console.WriteLine("\nFutni shumën e kredisë (në euro):");
+            Console.WriteLine("Futni shumën e kredisë:");
             LoanAmount = GetValidDoubleInput();
-
-            Console.WriteLine("Futni normën vjetore të interesit (në përqindje, p.sh. 5.5):");
+            Console.WriteLine("Futni normën vjetore të interesit:");
             AnnualInterestRate = GetValidDoubleInput();
-
-            Console.WriteLine("Futni periudhën e kredisë (në muaj):");
+            Console.WriteLine("Futni periudhën në muaj:");
             LoanPeriod = GetValidIntInput();
         }
 
         public void CalculateMonthlyInstallment()
         {
-            double monthlyInterestRate = (AnnualInterestRate / 100) / 12;
-            MonthlyInstallment = LoanAmount * monthlyInterestRate * Math.Pow(1 + monthlyInterestRate, LoanPeriod) /
-                                 (Math.Pow(1 + monthlyInterestRate, LoanPeriod) - 1);
+            double monthlyRate = AnnualInterestRate / 100 / 12;
+            MonthlyInstallment = LoanAmount * monthlyRate * Math.Pow(1 + monthlyRate, LoanPeriod) /
+                                 (Math.Pow(1 + monthlyRate, LoanPeriod) - 1);
         }
 
         public void DisplayReport()
@@ -343,9 +406,13 @@ namespace LoanCalculatorApp
 
         public void DisplayDetailedInfo()
         {
+            double totalInterest = (MonthlyInstallment * LoanPeriod) - LoanAmount;
+
             Console.WriteLine("-------------------------------");
             Console.WriteLine($"Shuma e kredisë fillestare: {LoanAmount:N2} euro");
             Console.WriteLine($"Norma mujore e interesit: {(AnnualInterestRate / 12):N2}%");
+            Console.WriteLine($"Shuma totale e interesit: {totalInterest:N2} euro");
+            Console.WriteLine($"Shuma totale për t'u paguar: {(LoanAmount + totalInterest):N2} euro");
             Console.WriteLine("-------------------------------");
         }
 
@@ -378,14 +445,17 @@ namespace LoanCalculatorApp
 
             double convertedAmount = LoanAmount * conversionRate;
             double convertedInstallment = MonthlyInstallment * conversionRate;
+            double totalInterest = (MonthlyInstallment * LoanPeriod) - LoanAmount;
+            double convertedTotal = (LoanAmount + totalInterest) * conversionRate;
 
             Console.WriteLine("-------------------------------");
             Console.WriteLine($"Shuma e kredisë: {convertedAmount:N2} {currencySymbol}");
             Console.WriteLine($"Kësti mujor: {convertedInstallment:N2} {currencySymbol}");
+            Console.WriteLine($"Shuma totale për t'u paguar: {convertedTotal:N2} {currencySymbol}");
             Console.WriteLine("-------------------------------");
         }
 
-        private static double GetValidDoubleInput()
+        public static double GetValidDoubleInput()
         {
             while (true)
             {
@@ -397,7 +467,7 @@ namespace LoanCalculatorApp
             }
         }
 
-        private static int GetValidIntInput()
+        public static int GetValidIntInput()
         {
             while (true)
             {
@@ -408,10 +478,5 @@ namespace LoanCalculatorApp
                 Console.WriteLine("Ju lutem futni një numër të vlefshëm pozitiv.");
             }
         }
-
-        public double LoanAmount { get; private set; }
-        public double AnnualInterestRate { get; private set; }
-        public int LoanPeriod { get; private set; }
-        public double MonthlyInstallment { get; private set; }
     }
 }
